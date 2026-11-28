@@ -21,9 +21,9 @@ from docling.document_converter import DocumentConverter, ImageFormatOption
 INPUT_IMAGE_NAME = "template.png"
 OUTPUT_DITA_NAME = "template.dita"
 
-# If no column header row is detected by the model:
-# - True: treat the first row as <thead>
-# - False: place all rows inside <tbody> (recommended when testing headerless tables)
+# If neither Docling nor shaded-header detection identifies a header row:
+# - False: keep all rows inside <tbody> (safe for headerless tables)
+# - True: force the first row into <thead>
 FALLBACK_FIRST_ROW_AS_THEAD = False
 
 ENABLE_OCR = True
@@ -44,7 +44,6 @@ def preprocess_image_for_detection(image_path: Path):
         else:
             rgb_img = raw_img.convert("RGB")
 
-    # Add generous white margins so layout detectors see a document-like page
     pad = max(80, int(min(rgb_img.width, rgb_img.height) * 0.08))
     padded_img = ImageOps.expand(rgb_img, border=pad, fill=(255, 255, 255))
 
@@ -54,6 +53,18 @@ def preprocess_image_for_detection(image_path: Path):
     padded_img.save(tmp_path, format="PNG")
 
     return padded_img, tmp_path
+
+
+def split_text_into_lines(raw_text: str):
+    """Clean raw text and preserve explicit line breaks as separate lines."""
+    if not raw_text:
+        return []
+    lines = []
+    for part in raw_text.splitlines():
+        cleaned = " ".join(part.split())
+        if cleaned:
+            lines.append(cleaned)
+    return lines
 
 
 def build_grid_structure(table_data):
@@ -107,11 +118,8 @@ def build_grid_structure(table_data):
             for cc in range(c0, c0 + actual_c_span):
                 occupied[rr][cc] = True
 
-        raw_text = cell.text if cell.text is not None else ""
-        cleaned_text = " ".join(raw_text.split())
-
         anchors[(r0, c0)] = {
-            "text": cleaned_text,
+            "lines": split_text_into_lines(cell.text or ""),
             "row_span": actual_r_span,
             "col_span": actual_c_span,
             "is_header": bool(getattr(cell, "column_header", False)),
@@ -123,7 +131,7 @@ def build_grid_structure(table_data):
             if not occupied[r][c]:
                 occupied[r][c] = True
                 anchors[(r, c)] = {
-                    "text": "",
+                    "lines": [],
                     "row_span": 1,
                     "col_span": 1,
                     "is_header": False,
@@ -177,7 +185,7 @@ def resolve_thead_boundary(num_rows, num_cols, anchors):
                 for rr in range(thead_end, original_end):
                     for cc in range(c, c + cell["col_span"]):
                         anchors[(rr, cc)] = {
-                            "text": "",
+                            "lines": [],
                             "row_span": 1,
                             "col_span": 1,
                             "is_header": False,
@@ -187,7 +195,10 @@ def resolve_thead_boundary(num_rows, num_cols, anchors):
 
 
 def build_cals_table_from_anchors(num_rows, num_cols, anchors):
-    """Build a valid DITA CALS <table> element from normalized grid anchors."""
+    """
+    Build a valid DITA CALS <table> element from normalized grid anchors.
+    Cells with multiple lines emit separate <p> elements inside <entry>.
+    """
     if num_rows == 0 or num_cols == 0:
         return None
 
@@ -221,8 +232,14 @@ def build_cals_table_from_anchors(num_rows, num_cols, anchors):
                     attrs["morerows"] = str(cell["row_span"] - 1)
 
                 entry_el = ET.SubElement(row_el, "entry", attrs)
-                if cell["text"]:
-                    entry_el.text = cell["text"]
+                lines = cell["lines"]
+
+                if len(lines) == 1:
+                    entry_el.text = lines[0]
+                elif len(lines) > 1:
+                    for line in lines:
+                        p_el = ET.SubElement(entry_el, "p")
+                        p_el.text = line
 
     if thead_end > 0:
         thead_el = ET.SubElement(tgroup_el, "thead")
@@ -276,11 +293,93 @@ def extract_ocr_items(ocr_result):
     return items
 
 
-def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
+def group_fragments_into_lines(fragments):
     """
-    Fallback extractor for bordered grids/diagrams that Docling classifies as figures.
-    Uses OpenCV line detection for exact horizontal/vertical merge detection
-    and RapidOCR for cell text extraction.
+    Cluster OCR text boxes inside a single cell into ordered visual lines.
+    Each fragment is (center_y, center_x, box_h, text).
+    """
+    if not fragments:
+        return []
+
+    sorted_by_y = sorted(fragments, key=lambda f: f[0])
+    line_groups = []
+
+    for frag in sorted_by_y:
+        cy, _, _, _ = frag
+        if not line_groups:
+            line_groups.append([frag])
+            continue
+
+        current_line = line_groups[-1]
+        mean_y = sum(item[0] for item in current_line) / len(current_line)
+        mean_h = sum(item[2] for item in current_line) / len(current_line)
+        y_threshold = max(8.0, mean_h * 0.55)
+
+        if abs(cy - mean_y) <= y_threshold:
+            current_line.append(frag)
+        else:
+            line_groups.append([frag])
+
+    lines = []
+    for group in line_groups:
+        group.sort(key=lambda f: f[1])
+        joined = " ".join(f[3] for f in group).strip()
+        if joined:
+            lines.append(joined)
+
+    return lines
+
+
+def detect_shaded_first_row(table_rgb, row_ys, col_xs):
+    """
+    Return True if row 0 has a distinctly different background fill color
+    compared to subsequent rows (and is not uniform or zebra-striped).
+    """
+    num_rows = len(row_ys) - 1
+    num_cols = len(col_xs) - 1
+    if num_rows < 2 or num_cols < 1:
+        return False
+
+    row_bg_colors = []
+    for r in range(min(num_rows, 3)):
+        y0, y1 = row_ys[r], row_ys[r + 1]
+        pad_y = max(3, int((y1 - y0) * 0.15))
+        if y1 - pad_y <= y0 + pad_y:
+            return False
+
+        samples = []
+        for c in range(num_cols):
+            x0, x1 = col_xs[c], col_xs[c + 1]
+            pad_x = max(3, int((x1 - x0) * 0.15))
+            if x1 - pad_x <= x0 + pad_x:
+                continue
+            patch = table_rgb[y0 + pad_y : y1 - pad_y, x0 + pad_x : x1 - pad_x]
+            if patch.size > 0:
+                samples.append(np.median(patch.reshape(-1, 3), axis=0))
+
+        if not samples:
+            return False
+        row_bg_colors.append(np.median(np.vstack(samples), axis=0))
+
+    dist_0_1 = float(np.linalg.norm(row_bg_colors[0] - row_bg_colors[1]))
+    if dist_0_1 < 18.0:
+        return False
+
+    if len(row_bg_colors) >= 3:
+        dist_0_2 = float(np.linalg.norm(row_bg_colors[0] - row_bg_colors[2]))
+        if dist_0_2 < 18.0:
+            # Matches alternating zebra stripes rather than a unique header fill
+            return False
+
+    return True
+
+
+def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
+    """
+    Detect tables with continuous solid internal borders using OpenCV + RapidOCR.
+    Returns a CALS <table> element for genuine full-grid bordered tables,
+    or None if the table is borderless, ASCII-dashed, or has an unbordered body
+    (so execution safely delegates to Docling TableFormer).
     """
     from rapidocr import RapidOCR
 
@@ -288,16 +387,16 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
     gray = cv2.cvtColor(rgb_np, cv2.COLOR_RGB2GRAY)
     img_h, img_w = gray.shape
 
-    # Adaptive threshold isolates dark grid borders even on shaded/colored cell fills
     binary = cv2.adaptiveThreshold(
         gray,
         255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY_INV,
         31,
-        8,
+        7,
     )
 
+    # Minimum solid segment lengths filter out text glyphs and dashed ASCII lines
     h_kernel_len = max(40, img_w // 18)
     v_kernel_len = max(40, img_h // 25)
 
@@ -343,27 +442,26 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
     roi_h = cv2.bitwise_and(horiz[ty : ty + th, tx : tx + tw], comp_roi * 255)
     roi_v = cv2.bitwise_and(vert[ty : ty + th, tx : tx + tw], comp_roi * 255)
 
-    # Detect unique horizontal and vertical grid line positions
     h_proj = np.count_nonzero(roi_h, axis=1)
     v_proj = np.count_nonzero(roi_v, axis=0)
 
     h_indices = np.where(h_proj >= max(20, int(tw * 0.08)))[0]
     v_indices = np.where(v_proj >= max(20, int(th * 0.08)))[0]
 
-    row_ys = cluster_line_positions(h_indices, max(8, th // 100))
-    col_xs = cluster_line_positions(v_indices, max(8, tw // 100))
+    row_ys = cluster_line_positions(h_indices, min(15, max(5, th // 150)))
+    col_xs = cluster_line_positions(v_indices, min(15, max(5, tw // 150)))
 
-    if len(row_ys) < 2 or len(col_xs) < 2:
+    # Require at least 2 rows and 2 columns of solid borders
+    if len(row_ys) < 3 or len(col_xs) < 3:
         return None
 
     num_rows = len(row_ys) - 1
     num_cols = len(col_xs) - 1
 
-    # Dilate line masks slightly to measure border presence reliably
     dilated_h = cv2.dilate(roi_h, np.ones((7, 3), np.uint8))
     dilated_v = cv2.dilate(roi_v, np.ones((3, 7), np.uint8))
 
-    # Disjoint-set union to merge atomic cells separated by missing internal borders
+    # Disjoint-set union merges atomic cells wherever internal borders are missing
     parent = {(r, c): (r, c) for r in range(num_rows) for c in range(num_cols)}
 
     def find(node):
@@ -375,7 +473,6 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
     def union(a, b):
         ra, rb = find(a), find(b)
         if ra != rb:
-            # Keep the top-leftmost coordinate as root
             if ra < rb:
                 parent[rb] = ra
             else:
@@ -384,7 +481,7 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
     band = 4
     wall_threshold = 0.55
 
-    # Check vertical borders between horizontally adjacent cells
+    # Horizontal merge detection (missing vertical walls)
     for r in range(num_rows):
         y0, y1 = row_ys[r], row_ys[r + 1]
         margin_y = max(2, int((y1 - y0) * 0.12))
@@ -399,7 +496,7 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
             if coverage < wall_threshold:
                 union((r, c), (r, c + 1))
 
-    # Check horizontal borders between vertically adjacent cells
+    # Vertical merge detection (missing horizontal walls)
     for r in range(num_rows - 1):
         y_wall = row_ys[r + 1]
         y_a = max(0, y_wall - band)
@@ -414,14 +511,13 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
             if coverage < wall_threshold:
                 union((r, c), (r + 1, c))
 
-    # Group atomic cells into merged rectangular regions
     regions = {}
     for r in range(num_rows):
         for c in range(num_cols):
             root = find((r, c))
             regions.setdefault(root, []).append((r, c))
 
-    # Run RapidOCR once on the cropped table region
+    # Run RapidOCR on the cropped table region
     crop_pad = 10
     cx0 = max(0, tx - crop_pad)
     cy0 = max(0, ty - crop_pad)
@@ -437,12 +533,10 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
     offset_y = ty - cy0
 
     for box, txt in ocr_items:
-        # Compute box center in table ROI coordinates
         center_x = float(np.mean(box[:, 0])) - offset_x
         center_y = float(np.mean(box[:, 1])) - offset_y
         box_h = max(1.0, float(np.max(box[:, 1]) - np.min(box[:, 1])))
 
-        # Locate atomic row and column containing this OCR box
         r_idx = None
         for r in range(num_rows):
             if row_ys[r] <= center_y <= row_ys[r + 1]:
@@ -459,35 +553,47 @@ def extract_bordered_grid_fallback(pil_rgb_img: Image.Image):
             root = find((r_idx, c_idx))
             region_texts[root].append((center_y, center_x, box_h, txt))
 
-    # Build anchors dictionary matching the CALS generator schema
+    table_rgb = rgb_np[ty : ty + th, tx : tx + tw]
+    first_row_is_shaded = detect_shaded_first_row(table_rgb, row_ys, col_xs)
+
     anchors = {}
+    row_multiline_counts = {r: 0 for r in range(num_rows)}
+
     for root, cells in regions.items():
         r0 = min(r for r, _ in cells)
         r1 = max(r for r, _ in cells)
         c0 = min(c for _, c in cells)
         c1 = max(c for _, c in cells)
 
-        fragments = region_texts[root]
-        if fragments:
-            avg_h = sum(f[2] for f in fragments) / len(fragments)
-            line_tol = max(10.0, avg_h * 0.6)
-            fragments.sort(key=lambda f: (round(f[0] / line_tol), f[1]))
-            cell_text = " ".join(f[3] for f in fragments)
-        else:
-            cell_text = ""
+        cell_lines = group_fragments_into_lines(region_texts[root])
+
+        # Track unmerged cells with 4+ stacked text lines to detect borderless bodies
+        if r0 == r1 and len(cell_lines) >= 4:
+            row_multiline_counts[r0] += 1
 
         anchors[(r0, c0)] = {
-            "text": cell_text,
+            "lines": cell_lines,
             "row_span": r1 - r0 + 1,
             "col_span": c1 - c0 + 1,
-            "is_header": False,
+            "is_header": (r0 == 0 and first_row_is_shaded),
         }
+
+    # Safeguard: if multiple columns in the same single row contain 4+ stacked lines,
+    # this is likely a header/frame-only table whose body rows have no horizontal borders.
+    if any(count >= 2 for count in row_multiline_counts.values()):
+        print("[INFO] Detected borderless multi-row body inside outer frame; delegating to Docling.")
+        return None
 
     return build_cals_table_from_anchors(num_rows, num_cols, anchors)
 
 
 def convert_image_to_dita(image_path: Path, output_path: Path):
-    """Run Docling TableFormer with automatic OpenCV+RapidOCR grid fallback."""
+    """
+    Convert a table image to DITA CALS XML:
+    1. Try exact solid-bordered grid detection (OpenCV + RapidOCR) first.
+    2. Fall back automatically to Docling TableFormer (ACCURATE mode) for
+       borderless, ASCII-dashed, or partial-border tables.
+    """
     if not image_path.exists():
         print(f"[ERROR] Input image not found: {image_path}")
         sys.exit(1)
@@ -498,37 +604,38 @@ def convert_image_to_dita(image_path: Path, output_path: Path):
     cals_tables = []
 
     try:
-        print(f"[INFO] Loading Docling (TableFormer ACCURATE mode) for: {image_path.name}")
-        pipeline_options = PdfPipelineOptions()
-        pipeline_options.do_ocr = ENABLE_OCR
-        pipeline_options.do_table_structure = True
-        pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
-        pipeline_options.table_structure_options.do_cell_matching = True
+        print("[INFO] Checking for solid full-grid borders (OpenCV + RapidOCR)...")
+        bordered_table = extract_solid_bordered_grid(padded_img)
 
-        converter = DocumentConverter(
-            format_options={
-                InputFormat.IMAGE: ImageFormatOption(pipeline_options=pipeline_options)
-            }
-        )
+        if bordered_table is not None:
+            print("[INFO] Solid bordered grid detected. Preserving exact cell borders and multi-line <p> elements.")
+            cals_tables.append(bordered_table)
+        else:
+            print(f"[INFO] No full solid grid detected. Running Docling (TableFormer ACCURATE mode) for: {image_path.name}")
+            pipeline_options = PdfPipelineOptions()
+            pipeline_options.do_ocr = ENABLE_OCR
+            pipeline_options.do_table_structure = True
+            pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
+            pipeline_options.table_structure_options.do_cell_matching = True
 
-        result = converter.convert(str(temp_image_path))
-        doc = result.document
+            converter = DocumentConverter(
+                format_options={
+                    InputFormat.IMAGE: ImageFormatOption(pipeline_options=pipeline_options)
+                }
+            )
 
-        for table_item in doc.tables:
-            cals_table = build_cals_table_element(table_item.data)
-            if cals_table is not None:
-                cals_tables.append(cals_table)
+            result = converter.convert(str(temp_image_path))
+            doc = result.document
 
-        if not cals_tables:
-            print("[WARN] Docling detected no tables. Running bordered-grid fallback (OpenCV + RapidOCR)...")
-            fallback_table = extract_bordered_grid_fallback(padded_img)
-            if fallback_table is not None:
-                cals_tables.append(fallback_table)
+            for table_item in doc.tables:
+                cals_table = build_cals_table_element(table_item.data)
+                if cals_table is not None:
+                    cals_tables.append(cals_table)
     finally:
         temp_image_path.unlink(missing_ok=True)
 
     if not cals_tables:
-        print("[ERROR] No tables were detected in template.png by Docling or the grid fallback.")
+        print("[ERROR] No tables were detected in template.png.")
         sys.exit(1)
 
     topic_el = ET.Element("topic", {"id": "extracted_table"})
