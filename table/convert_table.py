@@ -173,7 +173,7 @@ def resolve_thead_boundary(num_rows, num_cols, anchors):
     if thead_end >= num_rows:
         thead_end = 1
 
-    # Prevent morerows from crossing from <thead> into <tbody>
+    # Prevent morerows from crossing from <thead> into <tbody> without overwriting valid cells
     for r in range(thead_end):
         for c in range(num_cols):
             if (r, c) not in anchors:
@@ -184,12 +184,13 @@ def resolve_thead_boundary(num_rows, num_cols, anchors):
                 cell["row_span"] = thead_end - r
                 for rr in range(thead_end, original_end):
                     for cc in range(c, c + cell["col_span"]):
-                        anchors[(rr, cc)] = {
-                            "lines": [],
-                            "row_span": 1,
-                            "col_span": 1,
-                            "is_header": False,
-                        }
+                        if (rr, cc) not in anchors:
+                            anchors[(rr, cc)] = {
+                                "lines": [],
+                                "row_span": 1,
+                                "col_span": 1,
+                                "is_header": False,
+                            }
 
     return thead_end
 
@@ -296,7 +297,7 @@ def extract_ocr_items(ocr_result):
 def group_fragments_into_lines(fragments):
     """
     Cluster OCR text boxes inside a single cell into ordered visual lines.
-    Each fragment is (center_y, center_x, box_h, text).
+    Each fragment starts with (center_y, center_x, box_h, text, ...).
     """
     if not fragments:
         return []
@@ -305,7 +306,7 @@ def group_fragments_into_lines(fragments):
     line_groups = []
 
     for frag in sorted_by_y:
-        cy, _, _, _ = frag
+        cy = frag[0]
         if not line_groups:
             line_groups.append([frag])
             continue
@@ -374,6 +375,42 @@ def detect_shaded_first_row(table_rgb, row_ys, col_xs):
     return True
 
 
+def build_ocr_row_chunks(num_rows, row_ys, region_bounds, max_chunk_height=1400):
+    """
+    Partition tall tables into horizontal row chunks aligned to row boundaries
+    without splitting vertically merged cells across chunks.
+    """
+    row_max_end = list(range(1, num_rows + 1))
+    for r0, r1, _, _ in region_bounds.values():
+        for rr in range(r0, r1 + 1):
+            if r1 + 1 > row_max_end[rr]:
+                row_max_end[rr] = r1 + 1
+
+    def expand_boundary(start_row, end_row):
+        while True:
+            new_end = end_row
+            for rr in range(start_row, end_row):
+                if row_max_end[rr] > new_end:
+                    new_end = row_max_end[rr]
+            if new_end == end_row:
+                return end_row
+            end_row = new_end
+
+    chunks = []
+    r_start = 0
+    while r_start < num_rows:
+        r_end = expand_boundary(r_start, r_start + 1)
+        while r_end < num_rows:
+            candidate_end = expand_boundary(r_start, r_end + 1)
+            if row_ys[candidate_end] - row_ys[r_start] > max_chunk_height:
+                break
+            r_end = candidate_end
+        chunks.append((r_start, r_end))
+        r_start = r_end
+
+    return chunks
+
+
 def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
     """
     Detect tables with continuous solid internal borders using OpenCV + RapidOCR.
@@ -381,7 +418,7 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
     or None if the table is borderless, ASCII-dashed, or has an unbordered body
     (so execution safely delegates to Docling TableFormer).
     """
-    from rapidocr import RapidOCR
+    from rapidocr import EngineType, RapidOCR
 
     rgb_np = np.array(pil_rgb_img)
     gray = cv2.cvtColor(rgb_np, cv2.COLOR_RGB2GRAY)
@@ -396,7 +433,7 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
         7,
     )
 
-    # Minimum solid segment lengths filter out text glyphs and dashed ASCII lines
+    # Long kernels isolate the main table grid skeleton while rejecting text and ASCII dashes
     h_kernel_len = max(40, img_w // 18)
     v_kernel_len = max(40, img_h // 25)
 
@@ -458,10 +495,32 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
     num_rows = len(row_ys) - 1
     num_cols = len(col_xs) - 1
 
-    dilated_h = cv2.dilate(roi_h, np.ones((7, 3), np.uint8))
-    dilated_v = cv2.dilate(roi_v, np.ones((3, 7), np.uint8))
+    # Use shorter directional kernels for cell-wall presence testing so thin or dashed
+    # cell dividers are preserved while curved text glyphs are still filtered out
+    row_heights = [row_ys[i + 1] - row_ys[i] for i in range(num_rows)]
+    col_widths = [col_xs[i + 1] - col_xs[i] for i in range(num_cols)]
+    med_row_h = int(np.median(row_heights))
+    med_col_w = int(np.median(col_widths))
 
-    # Disjoint-set union merges atomic cells wherever internal borders are missing
+    wall_h_len = max(12, min(35, med_col_w // 4))
+    wall_v_len = max(12, min(35, med_row_h // 4))
+
+    roi_binary = binary[ty : ty + th, tx : tx + tw]
+    short_h = cv2.morphologyEx(
+        roi_binary,
+        cv2.MORPH_OPEN,
+        cv2.getStructuringElement(cv2.MORPH_RECT, (wall_h_len, 1)),
+    )
+    short_v = cv2.morphologyEx(
+        roi_binary,
+        cv2.MORPH_OPEN,
+        cv2.getStructuringElement(cv2.MORPH_RECT, (1, wall_v_len)),
+    )
+
+    dilated_h = cv2.dilate(cv2.bitwise_or(roi_h, short_h), np.ones((7, 3), np.uint8))
+    dilated_v = cv2.dilate(cv2.bitwise_or(roi_v, short_v), np.ones((3, 7), np.uint8))
+
+    # Disjoint-set union merges atomic cells wherever internal borders are absent
     parent = {(r, c): (r, c) for r in range(num_rows) for c in range(num_cols)}
 
     def find(node):
@@ -478,8 +537,8 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
             else:
                 parent[ra] = rb
 
-    band = 4
-    wall_threshold = 0.55
+    band = max(5, min(14, min(tw, th) // 180))
+    wall_threshold = 0.45
 
     # Horizontal merge detection (missing vertical walls)
     for r in range(num_rows):
@@ -511,47 +570,124 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
             if coverage < wall_threshold:
                 union((r, c), (r + 1, c))
 
-    regions = {}
+    raw_regions = {}
     for r in range(num_rows):
         for c in range(num_cols):
             root = find((r, c))
-            regions.setdefault(root, []).append((r, c))
+            raw_regions.setdefault(root, []).append((r, c))
 
-    # Run RapidOCR on the cropped table region
-    crop_pad = 10
-    cx0 = max(0, tx - crop_pad)
-    cy0 = max(0, ty - crop_pad)
-    cx1 = min(img_w, tx + tw + crop_pad)
-    cy1 = min(img_h, ty + th + crop_pad)
-    table_crop_bgr = cv2.cvtColor(rgb_np[cy0:cy1, cx0:cx1], cv2.COLOR_RGB2BGR)
+    # Enforce strict rectangular regions required by CALS:
+    # Decompose non-rectangular components (e.g., L-shaped unbordered header/index strips)
+    # into atomic 1x1 cells so they never swallow or overwrite inner table cells.
+    cell_to_region = {}
+    region_bounds = {}
+    for root, cells in raw_regions.items():
+        r0 = min(r for r, _ in cells)
+        r1 = max(r for r, _ in cells)
+        c0 = min(c for _, c in cells)
+        c1 = max(c for _, c in cells)
+        is_rectangle = len(cells) == (r1 - r0 + 1) * (c1 - c0 + 1)
 
-    ocr_engine = RapidOCR()
-    ocr_items = extract_ocr_items(ocr_engine(table_crop_bgr))
+        if is_rectangle:
+            region_bounds[root] = (r0, r1, c0, c1)
+            for cell_coord in cells:
+                cell_to_region[cell_coord] = root
+        else:
+            for cell_coord in cells:
+                rr, cc = cell_coord
+                region_bounds[cell_coord] = (rr, rr, cc, cc)
+                cell_to_region[cell_coord] = cell_coord
 
-    region_texts = {root: [] for root in regions}
-    offset_x = tx - cx0
-    offset_y = ty - cy0
+    # Use PyTorch backend (already installed and cached by Docling) instead of onnxruntime
+    ocr_engine = RapidOCR(
+        params={
+            "Det.engine_type": EngineType.TORCH,
+            "Cls.engine_type": EngineType.TORCH,
+            "Rec.engine_type": EngineType.TORCH,
+        }
+    )
 
-    for box, txt in ocr_items:
-        center_x = float(np.mean(box[:, 0])) - offset_x
-        center_y = float(np.mean(box[:, 1])) - offset_y
-        box_h = max(1.0, float(np.max(box[:, 1]) - np.min(box[:, 1])))
+    # Chunk tall tables into high-resolution strips so small cell text is never downscaled away
+    chunks = build_ocr_row_chunks(num_rows, row_ys, region_bounds, max_chunk_height=1400)
+    region_texts = {reg_id: [] for reg_id in region_bounds}
 
-        r_idx = None
-        for r in range(num_rows):
-            if row_ys[r] <= center_y <= row_ys[r + 1]:
-                r_idx = r
-                break
+    strip_x0 = max(0, tx - 10)
+    strip_x1 = min(img_w, tx + tw + 10)
 
-        c_idx = None
-        for c in range(num_cols):
-            if col_xs[c] <= center_x <= col_xs[c + 1]:
-                c_idx = c
-                break
+    for r_start, r_end in chunks:
+        strip_y0 = max(0, ty + row_ys[r_start] - 6)
+        strip_y1 = min(img_h, ty + row_ys[r_end] + 6)
+        strip_bgr = cv2.cvtColor(rgb_np[strip_y0:strip_y1, strip_x0:strip_x1], cv2.COLOR_RGB2BGR)
 
-        if r_idx is not None and c_idx is not None:
-            root = find((r_idx, c_idx))
-            region_texts[root].append((center_y, center_x, box_h, txt))
+        ocr_items = extract_ocr_items(ocr_engine(strip_bgr))
+        for box, txt in ocr_items:
+            x_min = float(np.min(box[:, 0])) + strip_x0 - tx
+            x_max = float(np.max(box[:, 0])) + strip_x0 - tx
+            center_x = float(np.mean(box[:, 0])) + strip_x0 - tx
+            center_y = float(np.mean(box[:, 1])) + strip_y0 - ty
+            box_h = max(1.0, float(np.max(box[:, 1]) - np.min(box[:, 1])))
+
+            if not (row_ys[r_start] <= center_y <= row_ys[r_end]):
+                continue
+
+            r_idx = None
+            for r in range(r_start, r_end):
+                if row_ys[r] <= center_y <= row_ys[r + 1]:
+                    r_idx = r
+                    break
+
+            c_idx = None
+            for c in range(num_cols):
+                if col_xs[c] <= center_x <= col_xs[c + 1]:
+                    c_idx = c
+                    break
+
+            if r_idx is not None and c_idx is not None:
+                reg_id = cell_to_region[(r_idx, c_idx)]
+                region_texts[reg_id].append((center_y, center_x, box_h, txt, x_min, x_max))
+
+    # Split unbordered single-row header strips (e.g., A B C D E F) when distinct OCR boxes
+    # sit cleanly inside individual columns without crossing internal column boundaries
+    final_region_bounds = {}
+    final_region_texts = {}
+    for reg_id, (r0, r1, c0, c1) in region_bounds.items():
+        fragments = region_texts[reg_id]
+        col_span = c1 - c0 + 1
+
+        should_split = False
+        if r0 == r1 and col_span >= 3 and len(fragments) >= 3:
+            crosses_boundary = False
+            occupied_cols = set()
+            for frag in fragments:
+                _, cx, _, _, x_min, x_max = frag
+                for boundary_c in range(c0 + 1, c1 + 1):
+                    bx = col_xs[boundary_c]
+                    if x_min < bx - 4 and x_max > bx + 4:
+                        crosses_boundary = True
+                        break
+                if crosses_boundary:
+                    break
+                for cc in range(c0, c1 + 1):
+                    if col_xs[cc] <= cx <= col_xs[cc + 1]:
+                        occupied_cols.add(cc)
+                        break
+
+            if not crosses_boundary and len(occupied_cols) >= max(3, col_span // 2):
+                should_split = True
+
+        if should_split:
+            for cc in range(c0, c1 + 1):
+                final_region_bounds[(r0, cc)] = (r0, r0, cc, cc)
+                final_region_texts[(r0, cc)] = []
+            for frag in fragments:
+                cx = frag[1]
+                for cc in range(c0, c1 + 1):
+                    if col_xs[cc] <= cx <= col_xs[cc + 1]:
+                        final_region_texts[(r0, cc)].append(frag)
+                        break
+        else:
+            final_region_bounds[reg_id] = (r0, r1, c0, c1)
+            final_region_texts[reg_id] = fragments
 
     table_rgb = rgb_np[ty : ty + th, tx : tx + tw]
     first_row_is_shaded = detect_shaded_first_row(table_rgb, row_ys, col_xs)
@@ -559,16 +695,11 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
     anchors = {}
     row_multiline_counts = {r: 0 for r in range(num_rows)}
 
-    for root, cells in regions.items():
-        r0 = min(r for r, _ in cells)
-        r1 = max(r for r, _ in cells)
-        c0 = min(c for _, c in cells)
-        c1 = max(c for _, c in cells)
+    for reg_id, (r0, r1, c0, c1) in final_region_bounds.items():
+        cell_lines = group_fragments_into_lines(final_region_texts[reg_id])
 
-        cell_lines = group_fragments_into_lines(region_texts[root])
-
-        # Track unmerged cells with 4+ stacked text lines to detect borderless bodies
-        if r0 == r1 and len(cell_lines) >= 4:
+        # Track unmerged cells with 5+ stacked text lines to detect borderless bodies
+        if r0 == r1 and len(cell_lines) >= 5:
             row_multiline_counts[r0] += 1
 
         anchors[(r0, c0)] = {
@@ -578,8 +709,8 @@ def extract_solid_bordered_grid(pil_rgb_img: Image.Image):
             "is_header": (r0 == 0 and first_row_is_shaded),
         }
 
-    # Safeguard: if multiple columns in the same single row contain 4+ stacked lines,
-    # this is likely a header/frame-only table whose body rows have no horizontal borders.
+    # Safeguard: if multiple columns in the same single row contain 5+ stacked lines,
+    # this is likely a frame-only table whose body rows have no horizontal borders.
     if any(count >= 2 for count in row_multiline_counts.values()):
         print("[INFO] Detected borderless multi-row body inside outer frame; delegating to Docling.")
         return None
