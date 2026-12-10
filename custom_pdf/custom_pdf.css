@@ -213,27 +213,37 @@ html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputc
   background: none !important;
 }
 
-/* Style the appendix title in body to match the reference layout (regular weight + bottom rule) */
+/* Style the appendix topic title below the horizontal rule (e.g., "Cabled HT4 Extension Board") */
 html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputclass~="install_notes"])
   *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/title"] {
   display: block !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 15pt !important;
+  font-weight: normal !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0px !important;
+  color: #222222 !important;
+  padding-top: 0.15in !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 12pt !important;
+  border-bottom: none !important;
+}
+
+/* Display "Appendix A" above the title with the horizontal rule underneath it */
+html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputclass~="install_notes"])
+  *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/title"]::before {
+  display: block !important;
+  content: "Appendix " counter(chapter, upper-latin) !important;
   font-family: Arial, Helvetica, sans-serif !important;
   font-size: 21pt !important;
   font-weight: normal !important;
   line-height: 1.2 !important;
   letter-spacing: 0px !important;
   color: #222222 !important;
-  padding-top: 0.15in !important;
   padding-bottom: 18pt !important;
-  margin-bottom: 18pt !important;
+  margin: 0 0 18pt 0 !important;
   border-bottom: 0.75pt solid #444444 !important;
-}
-
-/* Suppress the extra "A" counter injected by synopsys.css (lines 164-166) above Appendix titles */
-html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputclass~="install_notes"])
-  *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/title"]::before {
-  content: none !important;
-  display: none !important;
+  background: none !important;
 }
 
 /* ==========================================================================
