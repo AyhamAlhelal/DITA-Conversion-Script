@@ -1,7 +1,9 @@
 /* Import the original Synopsys stylesheet without modifying it */
 @import url("../css/synopsys.css");
 
-/* 1. Permanently remove the Feedback button and mailto link across all pages */
+/* ==========================================================================
+   1. Permanently Remove Feedback Button and Mailto Link Across All Pages
+   ========================================================================== */
 @page
   front-page,
   copyright,
@@ -16,27 +18,155 @@
   }
 }
 
-@page front-page {
-  @bottom-right {
-    -oxy-link: none;
-    content: none;
-  }
-}
-
-/* 2. Display the purple Synopsys logo ONLY on the first page of the TOC and the first page of each chapter */
+/* ==========================================================================
+   2. Purple Synopsys Logo on First Page of TOC and First Page of Each Chapter
+   ========================================================================== */
 @page
   table-of-contents:first, table-of-contents:first:left, table-of-contents:first:right,
-  /* Uncomment the line below if you also want the logo on frontmatter opening pages such as Revision History */
+  /* Uncomment the line below to also show the purple logo on frontmatter opening pages (e.g., Revision History) */
   /* matter-page:first, matter-page:first:left, matter-page:first:right, */
   chapter:first, chapter:first:left, chapter:first:right {
 
-  /* Load the purple logo from the DITA keydef, or fall back to the local copy */
-  background-image: url(oxy_xpath('let $el := (//div[@keyref = "synopsys_logo_purple"])[1], $u := ($el/@href, $el/@data-href, $el/a/@href)[1] return if (string($u) != "") then resolve-uri($u, base-uri($el)) else "img/logo_tagline_color_rgb.png"'));
+  /* Load purple logo from keydef @href, or fall back to local copy inside custom_pdf/img/ */
+  background-image: url(oxy_xpath('let $u := normalize-space(string((//div[@keyref = "synopsys_logo_purple"]/@href)[1])), $css := string((//link[contains(@href, "custom_pdf.css")]/@href)[1]) return if ($u != "") then $u else if ($css != "") then resolve-uri("img/logo_tagline_color_rgb.png", $css) else "img/logo_tagline_color_rgb.png"'));
   background-repeat: no-repeat;
-
-  /* Match the compact logo width from the reference PDF (height scales proportionally) */
   background-size: 1.1in auto;
-
-  /* Align flush with the 1in right margin on US Letter (8.5in - 1in - 1.1in = 6.4in); 0.7in from top edge */
   background-position: 6.4in 0.7in;
+}
+
+/* ==========================================================================
+   3. Cover Page (front-page) Layout, Metadata, and Conditional Fallbacks
+   ========================================================================== */
+@page front-page {
+  margin: 1.375in 1in 1.6in 1in;
+
+  /* Load black Synopsys logo from keydef @href, or fall back to local copy inside custom_pdf/img/ */
+  background-image: url(oxy_xpath('let $u := normalize-space(string((//div[@keyref = "synopsys_logo_black"]/@href)[1])), $css := string((//link[contains(@href, "custom_pdf.css")]/@href)[1]) return if ($u != "") then $u else if ($css != "") then resolve-uri("img/synopsys_logo_black_rgb.png", $css) else "img/synopsys_logo_black_rgb.png"'));
+  background-repeat: no-repeat;
+  background-size: 2.2in auto;
+  /* US Letter (8.5in) - right margin (1in) - logo width (2.2in) = 5.3in from left; 8.0in from top */
+  background-position: 5.3in 8.0in;
+
+  @top-left { content: none; }
+  @top-center { content: none; }
+  @top-right {
+    -oxy-link: none;
+    content: none;
+  }
+
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right {
+    -oxy-link: none;
+    /* Display DRT confidentiality text only if defined and non-empty */
+    content: oxy_xpath('normalize-space(string((//div[@keyref = "DRT"])[1]))');
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10pt;
+    color: #333333;
+    vertical-align: top;
+    padding-top: 0.25in;
+  }
+}
+
+/* Main cover column container: indent 2.0in inside the 1.0in left margin (3.0in from paper edge) */
+html:root *[class~="front-page/front-page-title"] {
+  display: block;
+  text-align: left;
+  padding-top: 0in;
+  margin: 0 0 0 2.0in !important;
+  font-family: Arial, Helvetica, sans-serif;
+  letter-spacing: 0px !important;
+  /* Preserve maptitle for running page footers since the native title element is hidden below */
+  string-set: maptitle oxy_xpath('normalize-space(string((//div[contains-token(@class, "front-page-title")]/div[contains-token(@class, "topic/title")])[1]))');
+}
+
+/* Hide the native bookmap/title element so conditional pseudo-elements control rendering cleanly */
+html:root *[class~="front-page/front-page-title"] > *[class~="topic/title"] {
+  display: none !important;
+}
+
+/* Top vertical spacer (replaces synopsys.css ::before(1) spacer) */
+html:root *[class~="front-page/front-page-title"]::before(4) {
+  display: block;
+  height: 1.4in;
+  content: "";
+}
+
+/* Optional top label: verification_continuum (renders nothing and collapses to 0 height if missing) */
+html:root *[class~="front-page/front-page-title"]::before(3) {
+  display: block;
+  content: oxy_xpath('normalize-space(string((//div[@keyref = "verification_continuum"])[1]))');
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11pt;
+  font-weight: normal;
+  line-height: 2.0;
+  color: #333333;
+  margin: 0;
+  padding: 0;
+}
+
+/* Title Line 1 (Bold): use ManualTitle ONLY when both ManualTitle and Manual_Title exist; otherwise fall back to bookmap/title */
+html:root *[class~="front-page/front-page-title"]::before(2) {
+  display: block;
+  content: oxy_xpath('let $mt := normalize-space(string((//div[@keyref = "ManualTitle"])[1])), $m_t := normalize-space(string((//div[@keyref = "Manual_Title"])[1])), $bt := normalize-space(string((//div[contains-token(@class, "front-page-title")]/div[contains-token(@class, "topic/title")])[1])) return if ($mt != "" and $m_t != "") then $mt else $bt');
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 24pt;
+  font-weight: bold;
+  line-height: 1.2;
+  letter-spacing: 0px;
+  color: #222222;
+  margin: 0;
+  padding: 0;
+}
+
+/* Title Line 2 (Regular): use Manual_Title ONLY when both ManualTitle and Manual_Title exist; overrides synopsys.css ::before(1) */
+html:root *[class~="front-page/front-page-title"]::before(1) {
+  display: block;
+  height: auto !important;
+  content: oxy_xpath('let $mt := normalize-space(string((//div[@keyref = "ManualTitle"])[1])), $m_t := normalize-space(string((//div[@keyref = "Manual_Title"])[1])) return if ($mt != "" and $m_t != "") then $m_t else ""');
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 24pt;
+  font-weight: normal;
+  line-height: 1.2;
+  letter-spacing: 0px;
+  color: #222222;
+  margin: 0;
+  padding: 0;
+}
+
+/* Thin horizontal rule below the title block (overrides synopsys.css ::after(1)) */
+html:root *[class~="front-page/front-page-title"]::after(1) {
+  display: block;
+  content: " ";
+  height: 0;
+  line-height: 0;
+  padding-top: 8pt;
+  border-bottom: 0.75pt solid #666666;
+}
+
+/* Optional metadata lines: (BookPartNo) and Release/Date + Version (overrides synopsys.css ::after(2)) */
+html:root *[class~="front-page/front-page-title"]::after(2) {
+  display: block;
+  content: oxy_xpath('let $p := normalize-space(string((//div[@keyref = "BookPartNo"])[1])), $r := normalize-space(string((//div[@keyref = "Release"])[1])), $d := normalize-space(string((//div[@keyref = "Date"])[1])), $v := normalize-space(string((//div[@keyref = "Version"])[1])), $line1 := if ($p != "") then concat("(", $p, ")") else "", $dateVal := if ($r != "") then $r else $d, $line2 := normalize-space(concat($dateVal, " ", $v)) return string-join(($line1, $line2)[. != ""], codepoints-to-string(10))');
+  white-space: pre-line;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11pt;
+  font-weight: normal;
+  line-height: 1.45;
+  letter-spacing: 0px;
+  color: #333333;
+  padding-top: 8pt;
+}
+
+/* Optional cover hardware image: generated ONLY if the cover keydef resolves to a non-empty @href */
+html:root *[class~="front-page/front-page"]:has(*[keyref="cover"][href]:not([href=""])) *[class~="front-page/front-page-title"]::after(3) {
+  display: block;
+  content: "";
+  width: 4.5in;
+  height: 2.5in;
+  margin-top: 0.35in;
+  background-image: url(oxy_xpath('normalize-space(string((//div[@keyref = "cover"]/@href)[1]))'));
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: contain;
 }
