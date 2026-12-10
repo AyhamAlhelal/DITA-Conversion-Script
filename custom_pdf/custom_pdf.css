@@ -58,13 +58,22 @@
   @bottom-center { content: none; }
   @bottom-right {
     -oxy-link: none;
-    /* Display DRT confidentiality text only if defined and non-empty */
-    content: oxy_xpath('normalize-space(string((//div[@keyref = "DRT"])[1]))');
+    white-space: pre-line;
+    text-align: right;
+    vertical-align: top;
+    padding-top: 0.1in;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 10pt;
+    line-height: 1.9;
     color: #333333;
-    vertical-align: top;
-    padding-top: 0.25in;
+    /* Display SupportWebsite in blue (only if defined) above DRT (only if defined) */
+    content:
+      oxy_label(
+        text, oxy_xpath('normalize-space(string((//div[@keyref = "SupportWebsite"])[1]))'),
+        styles, "color: #0056b3; font-family: Arial, Helvetica, sans-serif; font-size: 10pt;"
+      )
+      oxy_xpath('let $sw := normalize-space(string((//div[@keyref = "SupportWebsite"])[1])), $drt := normalize-space(string((//div[@keyref = "DRT"])[1])) return if ($sw != "" and $drt != "") then codepoints-to-string(10) else ""')
+      oxy_xpath('normalize-space(string((//div[@keyref = "DRT"])[1]))');
   }
 }
 
