@@ -255,3 +255,71 @@ html:root *[topicrefclass~="bookmap/chapter"] > *[class~="topic/title"],
 html:root *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/title"] {
   bookmark-label: content(text) !important;
 }
+
+
+
+/* ==========================================================================
+   6. Table of Contents (Contents) Layout - Levels 1 to 3 Only
+   ========================================================================== */
+@media print {
+
+  /* Exclude frontmatter items (copyright, preface, notices) from the TOC */
+  html:root div.toc *[class~="bookmap/frontmatter"] {
+    display: none !important;
+  }
+
+  /* Level 1 (Chapters & Appendices): bold, slightly larger, no top divider line, flush left */
+  html:root div.toc *[class~="map/topicref"][is-chapter]:not([is-part]) > *[class~="map/topicmeta"] {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11pt !important;
+    font-weight: bold !important;
+    border-top: none !important;
+    margin: 14pt 0 4pt 0 !important;
+    padding-top: 0 !important;
+  }
+
+  /* Reset synopsys.css fixed 0.875in number column so "Chapter N: " flows inline with the title */
+  html:root div.toc *[class~="map/topicref"][is-chapter]:not([is-part]) > *[class~="map/topicmeta"] > *[class~="topic/navtitle"]::before {
+    display: inline !important;
+    width: auto !important;
+    padding-right: 0 !important;
+    text-align: left !important;
+  }
+
+  /* Chapter prefix in TOC: "Chapter N: " */
+  html:root div.toc *[class~="map/topicref"][is-chapter][class~="bookmap/chapter"]:not([is-part]) > *[class~="map/topicmeta"] > *[class~="topic/navtitle"]::before {
+    content: "Chapter " target-counter(attr(href), chapter, decimal) ": " !important;
+  }
+
+  /* Appendix prefix in TOC: "Appendix A: " */
+  html:root div.toc *[class~="map/topicref"][is-chapter][class~="bookmap/appendix"]:not([is-part]):not([type="glossgroup"]) > *[class~="map/topicmeta"] > *[class~="topic/navtitle"]::before {
+    content: "Appendix " target-counter(attr(href), chapter, upper-latin) ": " !important;
+  }
+
+  /* Remove leader dots and page numbers from Level 1 (Chapters & Appendices) */
+  html:root div.toc *[class~="map/topicref"][is-chapter]:not([is-part]) > *[class~="map/topicmeta"] > *[class~="topic/navtitle"]::after {
+    content: none !important;
+  }
+
+  /* Level 2 (Direct children of Chapter/Appendix): normal weight, aligned flush with Level 1 */
+  html:root div.toc div[is-chapter="true"]:not([is-part="true"]) > div.topicref > div.topicmeta {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 9.5pt !important;
+    font-weight: normal !important;
+    margin: 4pt 0 2pt 0 !important;
+  }
+
+  /* Level 3 (Children of Level 2): same size as Level 2, indented 5.5mm */
+  html:root div.toc div[is-chapter="true"]:not([is-part="true"]) > div.topicref > div.topicref > div.topicmeta {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 9.5pt !important;
+    font-weight: normal !important;
+    margin: 2pt 0 1pt 5.5mm !important;
+  }
+
+  /* Hide Level 4 and deeper entries from the TOC */
+  html:root div.toc div[is-chapter="true"]:not([is-part="true"]) > div.topicref > div.topicref > div.topicref {
+    display: none !important;
+  }
+
+}
