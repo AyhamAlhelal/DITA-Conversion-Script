@@ -235,3 +235,13 @@ html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputc
   content: none !important;
   display: none !important;
 }
+
+/* ==========================================================================
+   5. PDF Bookmarks Formatting (Remove Chapter Numbers and Appendix Letters)
+   ========================================================================== */
+
+/* Display only the title text in PDF bookmarks for chapters and appendices (overrides synopsys.css lines 177 & 182) */
+html:root *[topicrefclass~="bookmap/chapter"] > *[class~="topic/title"],
+html:root *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/title"] {
+  bookmark-label: content(text) !important;
+}
