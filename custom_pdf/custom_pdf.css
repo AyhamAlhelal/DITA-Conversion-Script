@@ -1,39 +1,42 @@
 /* Import the original Synopsys stylesheet without modifying it */
 @import url("../css/synopsys.css");
 
-/* Replace the Feedback button and mailto link in content/TOC headers with the company logo */
+/* 1. Permanently remove the Feedback button and mailto link across all pages */
 @page
-  table-of-contents:left, table-of-contents:right, table-of-contents:first:left, table-of-contents:first:right,
-  matter-page:left, matter-page:right,
-  chapter, chapter:first:left, chapter:first:right,
-  index {
-  @top-right {
-    /* Remove the original mailto link and Feedback label */
-    -oxy-link: none;
-    content: "";
-
-    /* Load the purple logo from the DITA keydef, or fall back to the local copy */
-    /* To use the black logo in the header instead, change the keyref to "synopsys_logo_black" and fallback to "img/synopsys_logo_black_rgb.png" */
-    background-image: url(oxy_xpath('let $el := (//div[@keyref = "synopsys_logo_purple"])[1], $u := ($el/@href, $el/@data-href, $el/a/@href)[1] return if (string($u) != "") then resolve-uri($u, base-uri($el)) else "img/logo_tagline_color_rgb.png"'));
-    background-repeat: no-repeat;
-    background-position: right bottom;
-    background-size: contain;
-
-    /* Adjust logo box dimensions and alignment within the header */
-    width: 1.6in;
-    height: 0.45in;
-    margin-bottom: 0.25in;
-  }
-}
-
-/* Ensure no Feedback link or label appears on the cover page margins */
-@page front-page {
+  front-page,
+  copyright,
+  table-of-contents, table-of-contents:left, table-of-contents:right, table-of-contents:first, table-of-contents:first:left, table-of-contents:first:right,
+  matter-page, matter-page:left, matter-page:right, matter-page:first, matter-page:first:left, matter-page:first:right,
+  chapter, chapter:left, chapter:right, chapter:first, chapter:first:left, chapter:first:right,
+  landscape-page:left, landscape-page:right,
+  index, index:left, index:right, index:first {
   @top-right {
     -oxy-link: none;
     content: none;
   }
+}
+
+@page front-page {
   @bottom-right {
     -oxy-link: none;
     content: none;
   }
+}
+
+/* 2. Display the purple Synopsys logo ONLY on the first page of the TOC and the first page of each chapter */
+@page
+  table-of-contents:first, table-of-contents:first:left, table-of-contents:first:right,
+  /* Uncomment the line below if you also want the logo on frontmatter opening pages such as Revision History */
+  /* matter-page:first, matter-page:first:left, matter-page:first:right, */
+  chapter:first, chapter:first:left, chapter:first:right {
+
+  /* Load the purple logo from the DITA keydef, or fall back to the local copy */
+  background-image: url(oxy_xpath('let $el := (//div[@keyref = "synopsys_logo_purple"])[1], $u := ($el/@href, $el/@data-href, $el/a/@href)[1] return if (string($u) != "") then resolve-uri($u, base-uri($el)) else "img/logo_tagline_color_rgb.png"'));
+  background-repeat: no-repeat;
+
+  /* Match the compact logo width from the reference PDF (height scales proportionally) */
+  background-size: 1.1in auto;
+
+  /* Align flush with the 1in right margin on US Letter (8.5in - 1in - 1.1in = 6.4in); 0.7in from top edge */
+  background-position: 6.4in 0.7in;
 }
