@@ -159,14 +159,9 @@ html:root *[class~="front-page/front-page-title"]::after(2) {
 }
 
 /* Optional cover hardware image: generated ONLY if the cover keydef resolves to a non-empty @href */
-html:root *[class~="front-page/front-page"]:has(*[keyref="cover"][href]:not([href=""])) *[class~="front-page/front-page-title"]::after(3) {
+html:root *[class~="front-page/front-page"]:has(*[class~="map/topicmeta"] > *[keyref="cover"][href])::after(1) {
   display: block;
-  content: "";
-  width: 4.5in;
-  height: 2.5in;
-  margin-top: 0.35in;
-  background-image: url(oxy_xpath('normalize-space(string((//div[@keyref = "cover"]/@href)[1]))'));
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-size: contain;
+  content: url(oxy_xpath('normalize-space(string((//div[@keyref = "cover"]/@href)[1]))'));
+  width: 3.6in;
+  margin: 0.35in 0 0 2.4in;
 }
