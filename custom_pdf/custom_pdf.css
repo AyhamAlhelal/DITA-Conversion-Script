@@ -174,3 +174,41 @@ html:root *[class~="front-page/front-page"]:has(*[class~="map/topicmeta"] > *[ke
   width: 3.6in;
   margin: 0.35in 0 0 2.4in;
 }
+
+
+/* ==========================================================================
+   4. Chapter Title Formatting in Body (CHAPTER N + Title + Bottom Rule)
+   ========================================================================== */
+
+/* Style the chapter title line (regular weight, spaced above a thin horizontal rule) */
+html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputclass~="install_notes"])
+  *[topicrefclass~="bookmap/chapter"] > *[class~="topic/title"] {
+  display: block !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 21pt !important;
+  font-weight: normal !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0px !important;
+  color: #222222 !important;
+  padding-top: 0.15in !important;
+  padding-bottom: 18pt !important;
+  margin-bottom: 18pt !important;
+  border-bottom: 0.75pt solid #444444 !important;
+}
+
+/* Style the "CHAPTER N" label above the chapter title (overrides synopsys.css line 161) */
+html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputclass~="install_notes"])
+  *[topicrefclass~="bookmap/chapter"] > *[class~="topic/title"]::before {
+  display: block !important;
+  content: "CHAPTER " counter(chapter, decimal) !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 10pt !important;
+  font-weight: bold !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.5pt !important;
+  color: #333333 !important;
+  margin: 0 0 10pt 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: none !important;
+}
