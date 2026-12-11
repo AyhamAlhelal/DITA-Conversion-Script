@@ -764,3 +764,58 @@ html:root div[class~="topic/note"]:has(> span.note__body > div:first-child > img
 html:root div[class~="topic/note"]:has(> span.note__body > img[class~="topic/image"]:first-child) > span.note__body {
   min-height: 22.5mm !important;
 }
+
+
+/* ==========================================================================
+   13. Figures Styling (Bottom Caption, 9pt Italic, Centered to Image Width)
+   ========================================================================== */
+
+/* Keep figure image and caption together and add 5mm clearance below the figure */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]) {
+  margin-bottom: 5mm !important;
+  page-break-inside: avoid !important;
+  break-inside: avoid !important;
+}
+
+/* Remove extra bottom margin on break images inside figures for uniform caption spacing */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]) *[class~="topic/image"][placement~="break"] {
+  margin-bottom: 0 !important;
+}
+
+/* Base bottom caption (centered/default images): 9pt italic, centered below image, attached to image above */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]) > figcaption[class~="topic/title"] {
+  display: block !important;
+  text-align: center !important;
+  font-size: 9pt !important;
+  font-style: italic !important;
+  font-weight: normal !important;
+  margin: 2mm 0 0 0 !important;
+  padding: 0 !important;
+  page-break-before: avoid !important;
+  break-before: avoid !important;
+  page-break-after: auto !important;
+  break-after: auto !important;
+}
+
+/* Format figure label as "Figure N: Title" without synopsys.css fixed 0.9375in gap */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]) > figcaption[class~="topic/title"]::before {
+  content: "Figure\00a0" counter(my-fig-counter) ":\00a0" !important;
+  display: inline !important;
+  width: auto !important;
+}
+
+/* Left-aligned images WITH explicit @width: match image left offset (-0.375in) and width so caption centers under the image itself */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]):has(img[align="left"][width]) > figcaption[class~="topic/title"] {
+  margin-left: -0.375in !important;
+  margin-right: auto !important;
+  width: oxy_xpath('for $w in normalize-space((..//img[@align="left"]/@width)[1]) return if ($w = "") then "auto" else if (string(number($w)) != "NaN") then concat($w, "px") else $w') !important;
+  max-width: 6.5in !important;
+  text-align: center !important;
+}
+
+/* Fallback for left-aligned images WITHOUT @width: align caption flush with the image's left edge (-0.375in) */
+html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equation-d/equation-figure"]):has(img[align="left"]):not(:has(img[align="left"][width])) > figcaption[class~="topic/title"] {
+  margin-left: -0.375in !important;
+  text-align: left !important;
+}
+
