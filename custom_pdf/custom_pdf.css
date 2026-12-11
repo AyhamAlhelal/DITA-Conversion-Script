@@ -492,16 +492,32 @@ html:root *[class~="topic/topic"][outputclass~="copyright"] *[class~="topic/sect
 
 
 /* ==========================================================================
-   9. Level 2 (H1) Headings - Remove Top Horizontal Rule
+   9. Sub-Headings (Level 2, 3, 4+ Topics & Sections) - Remove Top Rules
    ========================================================================== */
 
-/* Remove the inherited top border and extra top padding above Level 2 topic titles (overrides synopsys.css lines 199-208) */
+/* Remove inherited top borders and extra top padding on all nested topic, section, and example titles */
 [id]:root > *[class~="topic/title"],
-html:root *[topicrefclass~="bookmap/chapter"] > *[class~="topic/topic"] > *[class~="topic/title"],
-html:root *[topicrefclass~="bookmap/preface"] > *[class~="topic/topic"] > *[class~="topic/title"],
-html:root *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/topic"] > *[class~="topic/title"] {
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/chapter"] *[class~="topic/topic"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/preface"] *[class~="topic/topic"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) *[class~="topic/topic"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/chapter"] *[class~="topic/section"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/preface"] *[class~="topic/section"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) *[class~="topic/section"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/chapter"] *[class~="topic/example"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/preface"] *[class~="topic/example"] > *[class~="topic/title"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) *[class~="topic/example"] > *[class~="topic/title"] {
   border-top: none !important;
   padding-top: 0 !important;
+}
+
+/* Also ensure no top border is inherited on nested topic or section wrapper elements */
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/chapter"] *[class~="topic/topic"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/preface"] *[class~="topic/topic"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) *[class~="topic/topic"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/chapter"] *[class~="topic/section"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/preface"] *[class~="topic/section"],
+html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) *[class~="topic/section"] {
+  border-top: none !important;
 }
 
 
