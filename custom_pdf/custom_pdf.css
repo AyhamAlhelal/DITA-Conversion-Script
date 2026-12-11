@@ -854,3 +854,12 @@ html:root table[class~="topic/table"] > caption[class~="topic/title"]::before {
   width: auto !important;
 }
 
+/* ==========================================================================
+   15. Definition List (<dt>) Styling
+   ========================================================================== */
+
+/* Make definition list terms (<dt>) bold (overrides synopsys.css font-weight: normal) */
+html:root *[class~="topic/dt"] {
+  font-weight: bold !important;
+}
+
