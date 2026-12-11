@@ -603,6 +603,7 @@ html:root *[class~="topic/table"] *[class~="topic/entry"],
 html:root *[class~="topic/table"][styles~="smallfonts"] *[class~="topic/entry"],
 html:root *[class~="topic/simpletable"] *[class~="topic/stentry"] {
   padding: 1mm !important;
+  vertical-align: middle !important;
 }
 
 /* Collapse borders and remove synopsys.css 2pt table padding/borders on standard tables (excluding simpletable and frame="none") */
@@ -633,4 +634,16 @@ html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class
   color: #FFFFFF !important;
 }
 
-
+/* Enable automatic hyphenation inside all table cells and nested paragraphs/lists */
+html:root *[class~="topic/table"] *[class~="topic/entry"],
+html:root *[class~="topic/table"] *[class~="topic/entry"] *[class~="topic/p"],
+html:root *[class~="topic/table"] *[class~="topic/entry"] *[class~="topic/li"],
+html:root *[class~="topic/simpletable"] *[class~="topic/stentry"],
+html:root *[class~="topic/simpletable"] *[class~="topic/stentry"] *[class~="topic/p"],
+html:root *[class~="topic/simpletable"] *[class~="topic/stentry"] *[class~="topic/li"] {
+  hyphens: auto !important;
+  -oxy-hyphenation-character: "-" !important;
+  /* Keep at least 3 characters before and after the hyphen (unquoted integers) */
+  -oxy-hyphenation-remain-character-count: 3;
+  -oxy-hyphenation-push-character-count: 3;
+}
