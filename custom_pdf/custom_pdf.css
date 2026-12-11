@@ -592,3 +592,45 @@ html:root *[class~="map/map"] *[topicrefclass~="bookmap/appendix"]:not([class~="
     content: none;
   }
 }
+
+
+/* ==========================================================================
+   11. Table Styling (Uniform 0.5pt Borders, Mauve Header, 1mm Cell Padding)
+   ========================================================================== */
+
+/* Apply 1mm padding on all four sides to every cell across all table types (table, simpletable, frame="none", smallfonts) */
+html:root *[class~="topic/table"] *[class~="topic/entry"],
+html:root *[class~="topic/table"][styles~="smallfonts"] *[class~="topic/entry"],
+html:root *[class~="topic/simpletable"] *[class~="topic/stentry"] {
+  padding: 1mm !important;
+}
+
+/* Collapse borders and remove synopsys.css 2pt table padding/borders on standard tables (excluding simpletable and frame="none") */
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) {
+  border-collapse: collapse !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+/* Uniform 0.5pt outer and inner borders for all header and body cells in standard tables (overrides 0.425px colsep/rowsep) */
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"],
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/tbody"] > *[class~="topic/row"] > *[class~="topic/entry"],
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/tgroup"] > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"],
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/tgroup"] > *[class~="topic/tbody"] > *[class~="topic/row"] > *[class~="topic/entry"] {
+  border: 0.5pt solid #333333 !important;
+}
+
+/* Soft purple/mauve background and white text for table headers (excluding simpletable and frame="none") */
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"],
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/tgroup"] > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"] {
+  background-color: #7D6089 !important;
+  color: #FFFFFF !important;
+}
+
+/* Ensure nested elements inside table header cells (such as p, span, codeph, links) inherit white text */
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"] *,
+html:root *[class~="topic/table"]:not([frame="none"]):not(.frame-none) > *[class~="topic/tgroup"] > *[class~="topic/thead"] > *[class~="topic/row"] > *[class~="topic/entry"] * {
+  color: #FFFFFF !important;
+}
+
+
