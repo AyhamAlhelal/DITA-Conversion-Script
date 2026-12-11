@@ -422,3 +422,84 @@ html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputc
     border-bottom: none;
   }
 }
+
+
+
+
+/* ==========================================================================
+   8. Copyright / Preface Page Typography and Spacing
+   ========================================================================== */
+
+/* Base text size and line spacing inside the copyright topic and its body */
+html:root *[class~="topic/topic"][outputclass~="copyright"],
+html:root *[class~="topic/topic"][outputclass~="copyright"] *[class~="topic/body"] {
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 10pt !important;
+  line-height: 1.4 !important;
+}
+
+/* Remove synopsys.css top spacer pseudo-element so top spacing is controlled directly below */
+html:root *[class~="topic/topic"][outputclass~="copyright"] > *[class~="topic/title"]::before(99) {
+  content: none !important;
+  display: none !important;
+  height: 0 !important;
+}
+
+/* Main copyright title: remove bottom line, add spacing before (padding-top) and after (margin-bottom) */
+html:root *[class~="topic/topic"][outputclass~="copyright"] > *[class~="topic/title"] {
+  display: block !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 14pt !important;
+  font-weight: bold !important;
+  line-height: 1.3 !important;
+  border-bottom: none !important;
+  /* Use padding-top instead of margin-top because PDF Chemistry collapses margin-top at the top of a page */
+  padding-top: 14pt !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 8pt !important;
+  page-break-after: avoid !important;
+}
+
+/* Body paragraphs inside copyright: larger text, comfortable line height, and margin below */
+html:root *[class~="topic/topic"][outputclass~="copyright"] *[class~="topic/body"] *[class~="topic/p"] {
+  font-size: 10pt !important;
+  line-height: 1.4 !important;
+  margin-top: 0 !important;
+  margin-bottom: 10pt !important;
+}
+
+/* Reset section wrapper margins so section title controls spacing cleanly */
+html:root *[class~="topic/topic"][outputclass~="copyright"] *[class~="topic/section"] {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+/* Section titles inside copyright: clear margin before and after */
+html:root *[class~="topic/topic"][outputclass~="copyright"] *[class~="topic/section"] > *[class~="topic/title"] {
+  display: block !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 12pt !important;
+  font-weight: bold !important;
+  line-height: 1.3 !important;
+  border: none !important;
+  margin-top: 16pt !important;
+  margin-bottom: 6pt !important;
+  padding: 0 !important;
+  page-break-after: avoid !important;
+}
+
+
+
+/* ==========================================================================
+   9. Level 2 (H1) Headings - Remove Top Horizontal Rule
+   ========================================================================== */
+
+/* Remove the inherited top border and extra top padding above Level 2 topic titles (overrides synopsys.css lines 199-208) */
+[id]:root > *[class~="topic/title"],
+html:root *[topicrefclass~="bookmap/chapter"] > *[class~="topic/topic"] > *[class~="topic/title"],
+html:root *[topicrefclass~="bookmap/preface"] > *[class~="topic/topic"] > *[class~="topic/title"],
+html:root *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgroup"]) > *[class~="topic/topic"] > *[class~="topic/title"] {
+  border-top: none !important;
+  padding-top: 0 !important;
+}
