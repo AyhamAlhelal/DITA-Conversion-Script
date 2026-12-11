@@ -503,3 +503,76 @@ html:root *[topicrefclass~="bookmap/appendix"]:not([class~="glossgroup/glossgrou
   border-top: none !important;
   padding-top: 0 !important;
 }
+
+
+/* ==========================================================================
+   10. Running Page Footers (All Pages Except Front Page)
+   ========================================================================== */
+
+/* Three-column footer on all content pages (15mm from bottom edge, >= 5mm gap below body) */
+@page
+  copyright, copyright:left, copyright:right, copyright:first, copyright:first:left, copyright:first:right,
+  table-of-contents, table-of-contents:left, table-of-contents:right, table-of-contents:first, table-of-contents:first:left, table-of-contents:first:right,
+  matter-page, matter-page:left, matter-page:right, matter-page:first, matter-page:first:left, matter-page:first:right,
+  chapter, chapter:left, chapter:right, chapter:first, chapter:first:left, chapter:first:right,
+  index, index:left, index:right, index:first, index:first:left, index:first:right,
+  landscape-page, landscape-page:left, landscape-page:right {
+  /* 15mm (bottom edge to bottom line) + ~7.1mm (2 lines of 8pt text) + 5mm (top clearance) = 28mm */
+  margin-bottom: 28mm;
+  padding-bottom: 0;
+
+  /* Left column (left-aligned): Bookmap title on line 1; Release (fallback to Date, else empty) on line 2 */
+  @bottom-left {
+    content: oxy_xpath('for $t in normalize-space(string-join((//div[contains-token(@class, "front-page-title")]//*[contains-token(@class, "bookmap/mainbooktitle")], //div[contains-token(@class, "front-page-title")]/*[contains-token(@class, "topic/title")])[1], "")), $d in string((normalize-space(string-join((//div[@keyref = "Release"])[1], "")), normalize-space(string-join((//div[@keyref = "Date"])[1], "")))[. != ""][1]) return if ($t != "" and $d != "") then concat($t, codepoints-to-string(10), $d) else concat($t, $d)');
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8pt;
+    line-height: 1.25;
+    color: #333333;
+    text-align: left;
+    vertical-align: bottom;
+    white-space: pre-line;
+    padding-top: 5mm;
+    padding-bottom: 15mm;
+  }
+
+  /* Center column (horizontally centered, vertically aligned with the bottom line): DRT from bookmeta */
+  @bottom-center {
+    content: oxy_xpath('normalize-space(string-join((//div[@keyref = "DRT"])[1], ""))');
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8pt;
+    line-height: 1.25;
+    color: #333333;
+    text-align: center;
+    vertical-align: bottom;
+    white-space: pre-line;
+    padding-top: 5mm;
+    padding-bottom: 15mm;
+  }
+
+  /* Right column (right-aligned): synopsis_copyright on line 1 (if present) + page number directly below */
+  @bottom-right {
+    content: oxy_xpath('for $c in normalize-space(string-join((//div[@keyref = "synopsis_copyright" or @keyref = "synopsys_copyright"])[1], "")) return if ($c != "") then concat($c, codepoints-to-string(10)) else ""') counter(page, decimal);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8pt;
+    line-height: 1.25;
+    color: #333333;
+    text-align: right;
+    vertical-align: bottom;
+    white-space: pre-line;
+    padding-top: 5mm;
+    padding-bottom: 15mm;
+  }
+}
+
+/* Keep Front Page completely free of footers */
+@page front-page, front-page:first, front-page:left, front-page:right {
+  @bottom-left {
+    content: none;
+  }
+  @bottom-center {
+    content: none;
+  }
+  @bottom-right {
+    content: none;
+  }
+}
