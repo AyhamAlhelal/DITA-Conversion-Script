@@ -650,7 +650,7 @@ html:root *[class~="topic/simpletable"] *[class~="topic/stentry"] *[class~="topi
 
 
 /* ==========================================================================
-   12. Notes Styling (Block + Relative/Absolute Layout, Top/Bottom Rules, Optional Left Icon)
+   12. Notes Styling (Two-Column Layout, Top/Bottom Rules, Native Left Icon)
    ========================================================================== */
 
 /* Suppress synopsys.css generated ::before labels so we use the native .note__title element */
@@ -661,18 +661,25 @@ html:root div[class~="topic/note"][type]::before {
 }
 
 /* Note container: full-width block with 0.5pt black top/bottom borders and 2mm outer margins.
-   Keep padding: 0 here so content-box and padding-box share the exact same origin in PDF Chemistry. */
+   No min-height here so parent and child never conflict across page breaks. */
 html:root div[class~="topic/note"] {
   display: block !important;
   position: relative !important;
-  margin: 2mm 0 !important;
+  margin: 5mm 0 !important;
   padding: 0 !important;
   border-top: 0.5pt solid #000000 !important;
   border-bottom: 0.5pt solid #000000 !important;
   border-left: none !important;
   border-right: none !important;
   background-image: none !important;
+  break-inside: avoid !important;
   page-break-inside: avoid !important;
+  box-decoration-break: slice !important;
+}
+
+/* Keep tighter outer spacing when a note appears inside a table cell */
+html:root *[class~="topic/table"] div[class~="topic/note"] {
+  margin: 2.5mm 0 !important;
 }
 
 /* Left column: note title (30mm wide, uppercase, bold, black, top-left aligned with first body line) */
@@ -693,11 +700,11 @@ html:root div[class~="topic/note"] > span.note__title {
   border: none !important;
 }
 
-/* Right column: note body (starts at 33mm = 30mm left column + 3mm gap, 2mm inner top/bottom padding) */
+/* Right column: note body (use padding-left: 33mm instead of margin-left so nested absolute icons stay at left: 0) */
 html:root div[class~="topic/note"] > span.note__body {
   display: block !important;
-  margin: 0 0 0 33mm !important;
-  padding: 2mm 0 !important;
+  margin: 0 !important;
+  padding: 2mm 0 2mm 33mm !important;
   text-align: left !important;
   font-weight: normal !important;
   line-height: 13pt !important;
@@ -725,24 +732,35 @@ html:root div[class~="topic/note"] > span.note__body > *[class~="topic/ol"]:last
   margin-bottom: 0 !important;
 }
 
-/* Case 2 (Note with leading icon): hide original icon inside note body */
+/* Case 2 (Note with leading icon): position the native image wrapper in the left column below the title */
 html:root div[class~="topic/note"] > span.note__body > div:first-child:has(> img[class~="topic/image"]),
 html:root div[class~="topic/note"] > span.note__body > img[class~="topic/image"]:first-child {
-  display: none !important;
+  display: block !important;
+  position: absolute !important;
+  top: 8.5mm !important;
+  left: 0 !important;
+  width: 16mm !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  float: none !important;
+  line-height: 0 !important;
 }
 
-/* Case 2: render standardized 16mm icon on the left side below the title (left-aligned, vertically balanced) */
-html:root div[class~="topic/note"]:has(> span.note__body > div:first-child > img[class~="topic/image"]),
-html:root div[class~="topic/note"]:has(> span.note__body > img[class~="topic/image"]:first-child) {
-  min-height: 29mm !important;
-  background-image: url(oxy_xpath('string((span[contains-token(@class, "note__body")]/*[1]/descendant-or-self::*[contains-token(@class, "topic/image")][1]/@src)[1])')) !important;
-  background-repeat: no-repeat !important;
-  background-position: 0% 65% !important;
-  background-size: 16mm auto !important;
+/* Standardize the icon dimensions to 16mm (preserving aspect ratio) and clear inherited break-image margins */
+html:root div[class~="topic/note"] > span.note__body > div:first-child > img[class~="topic/image"],
+html:root div[class~="topic/note"] > span.note__body > img[class~="topic/image"]:first-child {
+  display: block !important;
+  width: 16mm !important;
+  height: auto !important;
+  max-width: 16mm !important;
+  max-height: 16mm !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  float: none !important;
 }
 
-/* Ensure note body reserves enough minimum height so bottom border clears the 16mm icon on short notes */
+/* Reserve minimum height on note__body only (22.5mm + 4mm padding = 26.5mm total, clearing the 16mm icon cleanly) */
 html:root div[class~="topic/note"]:has(> span.note__body > div:first-child > img[class~="topic/image"]) > span.note__body,
 html:root div[class~="topic/note"]:has(> span.note__body > img[class~="topic/image"]:first-child) > span.note__body {
-  min-height: 25mm !important;
+  min-height: 22.5mm !important;
 }
