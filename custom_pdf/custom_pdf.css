@@ -371,6 +371,11 @@ html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputc
   copyright, copyright:left, copyright:right, copyright:first, copyright:first:left, copyright:first:right,
   matter-page, matter-page:left, matter-page:right, matter-page:first, matter-page:first:left, matter-page:first:right,
   chapter, chapter:left, chapter:right {
+  /* 15mm (top edge to text) + ~3.8mm (9pt text) + 2mm (gap before line) + ~0.26mm (rule) = 21mm */
+  margin-top: 21mm;
+  /* 2mm gap AFTER the horizontal line before the body content area starts */
+  padding-top: 2mm;
+
   @top-left {
     content: none;
     border-bottom: none;
@@ -386,19 +391,23 @@ html:root div[class~="bookmap"]:not([outputclass~="release_notes"]):not([outputc
     text-align: right;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 9pt;
+    line-height: 1.2;
     font-style: normal;
     font-weight: normal;
     color: #333333;
     vertical-align: bottom;
-    padding-bottom: 4pt;
-    margin-bottom: 0.25in;
+    /* 2mm gap BEFORE the horizontal line (between header text and border-bottom) */
+    padding-bottom: 2mm;
     border-bottom: 0.75pt solid #444444;
   }
 }
 
-/* Suppress text header and rule on page 1 of every Chapter and Appendix (purple logo stays from Section 2) */
+/* Suppress text header and restore original top margin on page 1 of every Chapter and Appendix (keeps space for purple logo) */
 @page
   chapter:first, chapter:first:left, chapter:first:right {
+  margin-top: 1.375in;
+  padding-top: 0;
+
   @top-left {
     content: none;
     border-bottom: none;
