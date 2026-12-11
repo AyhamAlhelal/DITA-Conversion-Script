@@ -805,3 +805,45 @@ html:root figure[class~="topic/fig"]:not([class*="snps-d/"]):not([class~="equati
   display: inline !important;
   width: auto !important;
 }
+
+/* ==========================================================================
+   14. Table Titles Styling (Bottom Left-Aligned, 9pt Italic, 5mm Clearance)
+   ========================================================================== */
+
+/* Keep table caption at the bottom and set 5mm clearance below the table */
+html:root table[class~="topic/table"] {
+  caption-side: bottom !important;
+  margin-bottom: 5mm !important;
+}
+
+/* Override synopsys.css 21pt workaround on the following element to match 5mm clearance */
+html:root table[class~="topic/table"] + * {
+  margin-top: 5mm !important;
+}
+
+/* Bottom table caption: 9pt italic, normal weight, flush left with table edge, 2mm gap from table border */
+html:root table[class~="topic/table"] > caption[class~="topic/title"] {
+  display: table-caption !important;
+  text-align: left !important;
+  font-size: 9pt !important;
+  font-style: italic !important;
+  font-weight: normal !important;
+  padding: 2mm 0 0 0 !important;
+  margin: 0 !important;
+  page-break-before: avoid !important;
+  break-before: avoid !important;
+  page-break-after: auto !important;
+  break-after: auto !important;
+}
+
+/* Cancel synopsys.css negative left offset (-0.375in) on standard tables so caption aligns flush with table left edge */
+html:root table[class~="topic/table"]:not([styles~="wide"]) > caption[class~="topic/title"] {
+  margin-left: 0 !important;
+}
+
+/* Format table label as "Table N: Title" without synopsys.css fixed 0.9375in gap */
+html:root table[class~="topic/table"] > caption[class~="topic/title"]::before {
+  content: "Table\00a0" counter(my-table-counter) ":\00a0" !important;
+  display: inline !important;
+  width: auto !important;
+}
